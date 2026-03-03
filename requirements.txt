@@ -1,0 +1,8 @@
+dash==4.0.0
+plotly==6.0.0
+aiohttp==3.13.3
+feedparser==6.0.10
+pandas==3.0.1
+apscheduler==3.11.2
+pyngrok==7.2.0
+gunicorn==21.2.0

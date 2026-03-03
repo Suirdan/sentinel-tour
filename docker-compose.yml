@@ -1,0 +1,121 @@
+version: '3.8'
+
+services:
+  sentinel-core:
+    build: .
+    container_name: sentinel_tour_core
+    depends_on:
+      - postgres
+      - elasticsearch
+      - redis
+    environment:
+      - DATABASE_URL=postgresql://sentinel:secure_pass@postgres:5432/sentinel_db
+      - ELASTICSEARCH_URL=http://elasticsearch:9200
+      - REDIS_URL=redis://redis:6379/0
+      - SHODAN_API_KEY=${SHODAN_API_KEY}
+    volumes:
+      - ./config:/app/config
+      - ./logs:/app/logs
+    networks:
+      - sentinel-network
+    restart: unless-stopped
+
+  scheduler:
+    build: .
+    container_name: sentinel_scheduler
+    command: python scheduler.py
+    depends_on:
+      - sentinel-core
+    environment:
+      - DATABASE_URL=postgresql://sentinel:secure_pass@postgres:5432/sentinel_db
+      - ELASTICSEARCH_URL=http://elasticsearch:9200
+      - REDIS_URL=redis://redis:6379/0
+    volumes:
+      - ./config:/app/config
+    networks:
+      - sentinel-network
+    restart: unless-stopped
+
+  dashboard:
+    build: .
+    container_name: sentinel_dashboard
+    command: python -m dashboard.dark_soc
+    ports:
+      - "8050:8050"
+    depends_on:
+      - sentinel-core
+      - postgres
+      - elasticsearch
+      - redis
+    environment:
+      - DATABASE_URL=postgresql://sentinel:secure_pass@postgres:5432/sentinel_db
+      - ELASTICSEARCH_URL=http://elasticsearch:9200
+      - REDIS_URL=redis://redis:6379/0
+    networks:
+      - sentinel-network
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:15-alpine
+    container_name: sentinel_postgres
+    environment:
+      - POSTGRES_USER=sentinel
+      - POSTGRES_PASSWORD=secure_pass
+      - POSTGRES_DB=sentinel_db
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql
+    ports:
+      - "5432:5432"
+    networks:
+      - sentinel-network
+    restart: unless-stopped
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.11.0
+    container_name: sentinel_elastic
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - "ES_JAVA_OPTS=-Xms2g -Xmx2g"
+    volumes:
+      - elastic_data:/usr/share/elasticsearch/data
+    ports:
+      - "9200:9200"
+    networks:
+      - sentinel-network
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: sentinel_redis
+    volumes:
+      - redis_data:/data
+    ports:
+      - "6379:6379"
+    networks:
+      - sentinel-network
+    restart: unless-stopped
+
+  kibana:
+    image: docker.elastic.co/kibana/kibana:8.11.0
+    container_name: sentinel_kibana
+    environment:
+      - ELASTICSEARCH_HOSTS=http://elasticsearch:9200
+    ports:
+      - "5601:5601"
+    depends_on:
+      - elasticsearch
+    networks:
+      - sentinel-network
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  elastic_data:
+  redis_data:
+
+networks:
+  sentinel-network:
+    driver: bridge
+    

@@ -1,0 +1,6 @@
+services:
+  horizonsec:
+    image: horizonsec
+    build:
+      context: .
+      dockerfile: ./Dockerfile
